@@ -50,6 +50,22 @@ describe('the provider description', () => {
     })
   })
 
+  it('reads a model’s effort levels from a list or a comma-separated line', () => {
+    const parse = (efforts: unknown, apiType = 'openai-chat') =>
+      parseCustomProviderConfig({ ...valid, apiType, models: [{ id: 'm', efforts }] })
+    expect(parse(' Low, high,low ')).toMatchObject({
+      ok: true,
+      value: { models: [{ id: 'm', efforts: ['low', 'high'] }] },
+    })
+    expect(parse(['medium'])).toMatchObject({ ok: true, value: { models: [{ efforts: ['medium'] }] } })
+    const none = parse('')
+    expect(none.ok && none.value.models[0]).not.toHaveProperty('efforts')
+    expect(parse('low, hi gh').ok).toBe(false)
+    expect(parse('a,b,c,d,e,f,g,h,i').ok).toBe(false)
+    const anthropic = parse('low,high', 'anthropic')
+    expect(anthropic.ok && anthropic.value.models[0]).not.toHaveProperty('efforts')
+  })
+
   it('keeps the catalogue image models a Chat Completions provider serves, under its own ids', () => {
     const parsed = parseCustomProviderConfig({
       ...valid,
@@ -276,6 +292,20 @@ describe('a custom provider’s turns', () => {
     /* the model was said not to see images: the screenshot becomes a note */
     expect(JSON.stringify(request!.body.messages)).toContain(IMAGE_OMITTED_NOTE)
     expect(JSON.stringify(request!.body.messages)).not.toContain('iVBORw0KGgo')
+  })
+
+  it('sends reasoning_effort only when the model lists that level', async () => {
+    reply = (_req, res) => json(res, 200, toolCall)
+    const target = { config: { name: 'OR', apiType: 'openai-chat' as const, baseUrl: base, models: [] } }
+    const model = { id: 'openai/gpt-6', vision: false, efforts: ['low', 'high'] }
+    const ask = (effort?: string) =>
+      customTurn(target, model, effort)({ system: [{ text: 's' }], tools: [TOOL], messages: [], maxTokens: 1000 })
+    await ask('high')
+    expect(seen[0]!.body).toMatchObject({ reasoning_effort: 'high' })
+    await ask('xhigh')
+    expect(seen[1]!.body).not.toHaveProperty('reasoning_effort')
+    await ask()
+    expect(seen[2]!.body).not.toHaveProperty('reasoning_effort')
   })
 
   it('sends no Authorization at all when the endpoint takes no key', async () => {

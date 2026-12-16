@@ -45,14 +45,17 @@ interface ModelRow {
   id: string
   maxOutputTokens: string
   vision: boolean
+  /** comma-separated effort levels, as typed */
+  efforts: string
 }
 
 let nextRowKey = 0
-const row = (id = '', vision = false, maxOutputTokens = ''): ModelRow => ({
+const row = (id = '', vision = false, maxOutputTokens = '', efforts = ''): ModelRow => ({
   key: nextRowKey++,
   id,
   maxOutputTokens,
   vision,
+  efforts,
 })
 
 export function CustomProviderForm({
@@ -81,8 +84,9 @@ export function CustomProviderForm({
   const [apiKey, setApiKey] = useState('')
   const [clearKey, setClearKey] = useState(false)
   const [models, setModels] = useState<ModelRow[]>(
-    stored?.models.map((m) => row(m.id, m.vision, m.maxOutputTokens ? String(m.maxOutputTokens) : '')) ??
-      (imageFirst ? [] : [row()]),
+    stored?.models.map((m) =>
+      row(m.id, m.vision, m.maxOutputTokens ? String(m.maxOutputTokens) : '', m.efforts?.join(', ') ?? ''),
+    ) ?? (imageFirst ? [] : [row()]),
   )
   const [headersText, setHeadersText] = useState('')
   const [clearHeaders, setClearHeaders] = useState(false)
@@ -113,7 +117,12 @@ export function CustomProviderForm({
       baseUrl,
       models: models
         .filter((m) => m.id.trim())
-        .map((m) => ({ id: m.id, vision: m.vision, maxOutputTokens: m.maxOutputTokens.trim() || undefined })),
+        .map((m) => ({
+          id: m.id,
+          vision: m.vision,
+          maxOutputTokens: m.maxOutputTokens.trim() || undefined,
+          efforts: m.efforts,
+        })),
       tokenParam,
       echoReasoning,
       imageModels: [...imageModels].map(([catalog, id]): CustomImageModel => ({ catalog, id })),
@@ -284,6 +293,15 @@ export function CustomProviderForm({
               placeholder={t('models.customMaxTokensPlaceholder')}
               aria-label={t('models.customMaxTokens', { n: index + 1 })}
               inputMode="numeric"
+            />
+            <Input
+              variant="well"
+              className="w-[150px] flex-1 font-mono"
+              value={m.efforts}
+              onChange={(e) => updateRow(m.key, { efforts: e.target.value })}
+              placeholder={t('models.customEffortsPlaceholder')}
+              aria-label={t('models.customEfforts', { n: index + 1 })}
+              spellCheck={false}
             />
             <label className="flex flex-none items-center gap-2 text-label text-ink-soft">
               <Switch

@@ -422,6 +422,8 @@ export function accountWithPick(account: ModelAccount, pick: RunnerPick | undefi
     ...(takesReasoningEffort(account.kind) && isAccountEffort(account.kind, pick.effort)
       ? { effort: pick.effort }
       : {}),
+    /* a custom provider's models list their own levels; customTurn holds the pick to them */
+    ...(account.custom && pick.effort ? { effort: pick.effort } : {}),
   }
 }
 
