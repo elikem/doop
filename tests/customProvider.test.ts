@@ -13,6 +13,7 @@ import {
 } from '../shared/customProvider.ts'
 import { CustomProviderUrlError, customProviderFetch, reachableUrl } from '../server/customProviderFetch.ts'
 import { customTurn, withoutImages } from '../server/agentModel.ts'
+import { customEffortFor, accountWithPick, type ModelAccount } from '../server/modelAccounts.ts'
 import { discoverCustomModels, takeProbeSlot, testCustomProvider } from '../server/customProviders.ts'
 import { IMAGE_OMITTED_NOTE } from '../server/chatCompletionsAgent.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
@@ -468,6 +469,38 @@ describe('a custom provider’s turns', () => {
     }
     await expect(customProviderFetch(`${base}/v1/models`)).rejects.toThrow()
     expect(seen).toHaveLength(1)
+  })
+})
+
+describe('a custom model’s effort dial', () => {
+  const account = (effort?: string, efforts: string[] | null = ['low', 'high']): ModelAccount =>
+    ({
+      userId: 'u',
+      kind: 'custom:abc',
+      enabled: true,
+      model: 'm',
+      connectedAt: 0,
+      ...(effort ? { effort } : {}),
+      custom: {
+        name: 'X',
+        apiType: 'openai-chat',
+        baseUrl: 'https://x.example/v1',
+        models: [{ id: 'm', vision: false, ...(efforts ? { efforts } : {}) }],
+      },
+    }) as ModelAccount
+
+  it('has no dial when the model lists no levels', () => {
+    expect(customEffortFor(account(undefined, null))).toBeUndefined()
+  })
+
+  it('shows the stored level when listed, else medium, else the first', () => {
+    expect(customEffortFor(account('high'))).toBe('high')
+    expect(customEffortFor(account('xhigh'))).toBe('low')
+    expect(customEffortFor(account(undefined, ['low', 'medium', 'high']))).toBe('medium')
+  })
+
+  it('takes the effort a card picked for one run', () => {
+    expect(accountWithPick(account(), { provider: 'custom:abc', effort: 'high' }).effort).toBe('high')
   })
 })
 

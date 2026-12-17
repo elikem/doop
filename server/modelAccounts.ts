@@ -163,9 +163,20 @@ export function isAccountKind(value: unknown): value is AccountKind {
 const EFFORT_KINDS: readonly string[] = ['chatgpt', 'openai-key', 'mistral-sub']
 
 function isAccountEffort(kind: AccountKind, value: unknown): value is string {
-  return kind === 'mistral-sub'
+  /* a custom provider's models name their own levels */
+  return kind === 'mistral-sub' || isCustomProviderKind(kind)
     ? typeof value === 'string' && /^[a-z][a-z0-9_-]{0,19}$/.test(value)
     : isReasoningEffort(value)
+}
+
+/** The effort a custom provider's selected model runs at: the stored pick when
+ *  that model lists it, else `medium` or its first level. Nothing when the
+ *  model lists no levels (it has no dial). */
+export function customEffortFor(account: ModelAccount): string | undefined {
+  const levels = customModelFor(account)?.efforts
+  if (!levels?.length) return undefined
+  if (account.effort && levels.includes(account.effort)) return account.effort
+  return levels.includes('medium') ? 'medium' : levels[0]
 }
 
 export function takesReasoningEffort(kind: AccountKind): boolean {
@@ -279,6 +290,7 @@ export function statusOf(account: ModelAccount): AccountStatus {
     ...(takesReasoningEffort(account.kind)
       ? { effort: account.kind === 'mistral-sub' ? lechatEffortFor(account) : effortFor(account) }
       : {}),
+    ...(account.custom && customEffortFor(account) ? { effort: customEffortFor(account) } : {}),
     connectedAt: account.connectedAt,
     ...(isSignedOut(account) ? { signedOut: true as const } : {}),
     ...(account.custom
@@ -459,8 +471,11 @@ export async function setAccountModel(userId: string, kind: AccountKind, model: 
 export async function setAccountEffort(userId: string, kind: AccountKind, effort: string): Promise<void> {
   const account = await getAccount(userId, kind)
   if (!account) throw new Error('that account is not connected')
-  if (!takesReasoningEffort(account.kind)) throw new Error('only OpenAI and Le Chat accounts take a reasoning effort')
+  const custom = Boolean(account.custom)
+  if (!custom && !takesReasoningEffort(account.kind))
+    throw new Error('only OpenAI, Le Chat and custom provider accounts take a reasoning effort')
   if (!isAccountEffort(kind, effort)) throw new Error('unknown reasoning effort')
+  if (custom && !customModelFor(account)?.efforts?.includes(effort)) throw new Error('unsupported reasoning effort')
   if (kind === 'mistral-sub') {
     await lechatMenu(account)
     if (!lechatModelFor(account)?.efforts?.includes(effort)) throw new Error('unsupported reasoning effort')

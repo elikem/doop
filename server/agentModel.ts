@@ -21,6 +21,7 @@ import {
   accountModelFor,
   accountVisionFor,
   accountWithPick,
+  customEffortFor,
   customModelFor,
   lechatEffortFor,
   lechatMenu,
@@ -429,7 +430,7 @@ function customModel(account: ModelAccount): AgentModel {
         ...(account.headers ? { headers: account.headers } : {}),
       },
       model,
-      account.effort,
+      customEffortFor(account),
     ),
   }
 }

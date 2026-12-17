@@ -18,6 +18,7 @@ import {
   lechatMenu,
   mistralSubConnectEnabled,
   statusOf,
+  customEffortFor,
   takesReasoningEffort,
   type AccountStatus,
   type BuiltinAccountKind,
@@ -146,7 +147,7 @@ export async function listRunners(userId: string): Promise<AgentRunners> {
         ? lechatEffortFor(account)
         : takesReasoningEffort(account.kind)
           ? effortFor(account)
-          : undefined
+          : customEffortFor(account)
     const modelEfforts = models.find((m) => m.id === accountModelFor(account))?.efforts
     const efforts = effort ? reasoningEffortOptions(effort, modelEfforts) : undefined
     runners.push({
