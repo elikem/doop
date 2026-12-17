@@ -235,6 +235,8 @@ export const models: Catalog['models'] = {
   customModelIdPlaceholder: 'my-model-id',
   customMaxTokens: '模型 {n} 最大输出 Token 数',
   customMaxTokensPlaceholder: '最大输出 Token 数',
+  customEffortsPlaceholder: '推理强度：low, medium, high',
+  customEfforts: '模型 {n} 的推理强度级别，以逗号分隔',
   customVision: '支持视觉',
   customVisionFor: '模型 {n} 支持图像输入',
   customRemoveModel: '移除模型 {n}',

@@ -242,6 +242,8 @@ export const models: Catalog['models'] = {
   customModelIdPlaceholder: 'id-do-modelo',
   customMaxTokens: 'Máximo de tokens de saída do modelo {n}',
   customMaxTokensPlaceholder: 'Máx. de tokens de saída',
+  customEffortsPlaceholder: 'Esforço: low, medium, high',
+  customEfforts: 'Níveis de esforço de raciocínio do modelo {n}, separados por vírgula',
   customVision: 'Vê imagens',
   customVisionFor: 'O modelo {n} vê imagens',
   customRemoveModel: 'Remover o modelo {n}',

@@ -222,6 +222,8 @@ export const models: Catalog['models'] = {
   customModelIdPlaceholder: 'my-model-id',
   customMaxTokens: 'Лимит токенов ответа модели {n}',
   customMaxTokensPlaceholder: 'Лимит токенов ответа',
+  customEffortsPlaceholder: 'Усилие: low, medium, high',
+  customEfforts: 'Модель {n}: уровни усилия рассуждения через запятую',
   customVision: 'Видит изображения',
   customVisionFor: 'Модель {n} видит изображения',
   customRemoveModel: 'Удалить модель {n}',

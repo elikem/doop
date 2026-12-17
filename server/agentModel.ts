@@ -21,6 +21,7 @@ import {
   accountModelFor,
   accountVisionFor,
   accountWithPick,
+  customEffortFor,
   customModelFor,
   lechatEffortFor,
   lechatMenu,
@@ -331,7 +332,7 @@ export const CUSTOM_ANTHROPIC_VERSION = '2023-06-01'
  * only, DNS pinned, no redirects), and the output budget is held to what the
  * model was said to allow.
  */
-export function customTurn(target: CustomTarget, model: CustomModel): AgentModel['run'] {
+export function customTurn(target: CustomTarget, model: CustomModel, effort?: string): AgentModel['run'] {
   const { config, apiKey, headers = {} } = target
   const budget = (req: AgentTurnRequest) => Math.min(req.maxTokens, model.maxOutputTokens ?? req.maxTokens)
   if (config.apiType === 'anthropic') {
@@ -376,6 +377,8 @@ export function customTurn(target: CustomTarget, model: CustomModel): AgentModel
     vision: model.vision,
     ...(config.echoReasoning ? { echoReasoning: true } : {}),
     ...(config.tokenParam ? { tokenParam: config.tokenParam } : {}),
+    /* only a level the model was said to take: a stale pick must not 400 */
+    ...(effort && model.efforts?.includes(effort) ? { reasoningEffort: effort } : {}),
     fetch: customProviderFetch,
   }
   return (req) =>
@@ -427,6 +430,7 @@ function customModel(account: ModelAccount): AgentModel {
         ...(account.headers ? { headers: account.headers } : {}),
       },
       model,
+      customEffortFor(account),
     ),
   }
 }

@@ -14,7 +14,13 @@ import { rateLimiter } from './rateLimit.ts'
 
 /** A custom provider's models as a picker menu, in the order listed. */
 export function customMenu(config: CustomProviderConfig): ModelOption[] {
-  return config.models.map((model) => ({ id: model.id, name: model.name ?? model.id, blurb: '', vision: model.vision }))
+  return config.models.map((model) => ({
+    id: model.id,
+    name: model.name ?? model.id,
+    blurb: '',
+    vision: model.vision,
+    ...(model.efforts?.length ? { efforts: model.efforts } : {}),
+  }))
 }
 
 const DISCOVERY_TIMEOUT_MS = 10_000

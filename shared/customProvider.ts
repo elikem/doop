@@ -52,6 +52,9 @@ export interface CustomModel {
   vision: boolean
   /** the most the model may write in one turn; the agent's budget when unset */
   maxOutputTokens?: number
+  /** the reasoning effort levels the model takes (`low`, `high`, …), sent as
+   *  `reasoning_effort` on Chat Completions. Unset: the model has no dial. */
+  efforts?: string[]
 }
 
 /** A catalogue image model this provider serves. */
@@ -112,6 +115,25 @@ const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/
 /* printable ASCII and tabs only: no CR or LF to split a header with */
 const HEADER_VALUE = /^[\t\x20-\x7e]*$/
 const MODEL_ID = /^[^\s]{1,120}$/
+/* the same shape the picker's effort ids are held to (shared/agentRunner.ts) */
+const EFFORT_ID = /^[a-z][a-z0-9_-]{0,19}$/
+const MAX_CUSTOM_EFFORTS = 8
+
+/** A comma-separated list as the form types it, or an array as stored. */
+export function parseEfforts(value: unknown): Parsed<string[]> {
+  if (value === undefined || value === null || value === '') return { ok: true, value: [] }
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : null
+  if (!items) return fail('Effort levels must be a list')
+  const efforts: string[] = []
+  for (const item of items) {
+    const id = typeof item === 'string' ? item.trim().toLowerCase() : ''
+    if (!id) continue
+    if (!EFFORT_ID.test(id)) return fail(`"${id}" is not an effort level (use words like low, medium, high)`)
+    if (!efforts.includes(id)) efforts.push(id)
+  }
+  if (efforts.length > MAX_CUSTOM_EFFORTS) return fail(`At most ${MAX_CUSTOM_EFFORTS} effort levels per model`)
+  return { ok: true, value: efforts }
+}
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -138,7 +160,7 @@ export function normalizeBaseUrl(raw: string): Parsed<string> {
 
 function parseModel(value: unknown, index: number): Parsed<CustomModel> {
   if (!value || typeof value !== 'object') return fail(`Model ${index + 1} is not valid`)
-  const { id, name, vision, maxOutputTokens } = value as Record<string, unknown>
+  const { id, name, vision, maxOutputTokens, efforts } = value as Record<string, unknown>
   const modelId = typeof id === 'string' ? id.trim() : ''
   if (!MODEL_ID.test(modelId)) return fail(`Model ${index + 1} needs an id without spaces (at most 120 characters)`)
   const label = typeof name === 'string' ? name.trim() : ''
@@ -151,6 +173,8 @@ function parseModel(value: unknown, index: number): Parsed<CustomModel> {
     }
     cap = n
   }
+  const levels = parseEfforts(efforts)
+  if (!levels.ok) return fail(`${modelId}: ${levels.error}`)
   return {
     ok: true,
     value: {
@@ -158,6 +182,7 @@ function parseModel(value: unknown, index: number): Parsed<CustomModel> {
       ...(label && label !== modelId ? { name: label } : {}),
       vision: vision === true,
       ...(cap ? { maxOutputTokens: cap } : {}),
+      ...(levels.value.length ? { efforts: levels.value } : {}),
     },
   }
 }
@@ -214,6 +239,8 @@ export function parseCustomProviderConfig(
     const model = parseModel(entry, index)
     if (!model.ok) return model
     if (models.some((m) => m.id === model.value.id)) return fail(`${model.value.id} is listed twice`)
+    /* the dial is Chat Completions only: a Messages API model has no reasoning_effort */
+    if (apiType !== 'openai-chat') delete model.value.efforts
     models.push(model.value)
   }
   const tokenParam = CUSTOM_TOKEN_PARAMS.find((param) => param === body.tokenParam)
